@@ -2,3 +2,15 @@
 
 - on-tap.html: on tap, lam khong gioi han so lan, co giai thich
 - kiem-tra.html: kiem tra, chi lam 1 lan, co dong ho
+## 📋 Link gửi học sinh
+Bấm nút 📋 ở góc phải mỗi ô để sao chép.
+
+### 📗 Review (Ôn tập)
+```
+https://thanhphuongavk35adlu-lab.github.io/review-tieng-anh-12-ck1/on-tap.html
+```
+
+### 📕 Test (Kiểm tra) – chỉ gửi vào ngày kiểm tra
+```
+https://thanhphuongavk35adlu-lab.github.io/review-tieng-anh-12-ck1/kiem-tra.html
+```
