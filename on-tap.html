@@ -269,9 +269,8 @@ const CONFIG = {
   SHEET_URL: "https://script.google.com/macros/s/AKfycbyd3Q2JbIBp55X0sauUvnFC60eXr_mRFE-UuZR_ScdlpC0-GRM55ZZ820BZ3MHKpmg4LQ/exec",                      // dán đường link Google Apps Script (…/exec) vào giữa hai dấu ""
   TEST_ID: "GS12-CK1-2026",           // đổi mã này nếu muốn mọi em được làm lại từ đầu
   TITLE: "English 12 – End-of-Term 1 Practice",
-  SUBTITLE: "Global Success 12 · 50 questions · unlimited attempts",
-  SECONDS: { grammar: 30, arrange: 60, reading: 60, readPassage: 60 },   // (bài kiểm tra) giây cho mỗi câu và cho màn hình đọc bài
-  TOTAL_MINUTES: 45,                  // (bài kiểm tra) tổng thời gian tối đa, hết giờ tự nộp
+  SUBTITLE: "Global Success 12 · 50 questions · 60 minutes · unlimited attempts",
+  TOTAL_MINUTES: { test: 45, practice: 60 },   // tổng thời gian làm bài (phút): kiểm tra 45, ôn tập 60. Hết giờ tự nộp; làm xong sớm vẫn nộp được
   MAX_WARNINGS: 3,                    // (bài kiểm tra) bị nhắc bao nhiêu lần thì tự nộp
   TEACHER_PIN: "2026"                 // chạm 5 lần vào dòng "© English Department" để mở công cụ giáo viên
 };
@@ -285,6 +284,7 @@ const IMG = {"p1": "data:image/webp;base64,UklGRjYwAABXRUJQVlA4ICowAADwsQCdASosA
 "use strict";
 const $ = id => document.getElementById(id);
 const IS_TEST = MODE === "test";
+const TOTAL_MIN = IS_TEST ? CONFIG.TOTAL_MINUTES.test : CONFIG.TOTAL_MINUTES.practice;
 const LS_KEY = "qz_" + MODE + "_" + CONFIG.TEST_ID;
 const OUTBOX = "qz_outbox_" + CONFIG.TEST_ID;
 const SECRET = "b7e1c94d20a6f3e8";
@@ -364,19 +364,17 @@ function initStart(prefill){
   $("helloImg").src = IMG.p1;
   $("modeBadge").textContent = IS_TEST ? "TEST" : "PRACTICE";
   $("modeBadge").className = "badge " + (IS_TEST ? "test" : "practice");
-  const T = CONFIG.SECONDS;
   const rules = IS_TEST ? [
-    "Bài có 50 câu, hiện từng câu một. Mỗi câu có đồng hồ riêng: ngữ pháp "+T.grammar+" giây, sắp xếp câu và đọc hiểu "+T.reading+" giây.",
-    "Trước mỗi bài đọc, em có "+T.readPassage+" giây để đọc bài. Khi làm câu hỏi, bấm 📖 Passage để xem lại bài.",
-    "Tổng thời gian tối đa "+CONFIG.TOTAL_MINUTES+" phút. Hết "+CONFIG.TOTAL_MINUTES+" phút, bài tự động nộp.",
-    "Hết giờ một câu mà em chưa chọn, câu đó bị đánh dấu \"sót\". Cuối bài, em chạm vào các câu sót để làm lại. Làm đủ 50 câu mới nộp được.",
+    "Bài có 50 câu, hiện từng câu một. Thời gian làm bài: "+TOTAL_MIN+" phút, đồng hồ đếm ngược ở góc trên màn hình.",
+    "Phần đọc hiểu: em đọc bài trước, rồi bấm \"Start the questions\" để làm câu hỏi. Khi làm câu hỏi, bấm 📖 Passage để xem lại bài.",
+    "Làm xong cả 50 câu trước giờ thì em bấm \"Submit\" để nộp bài luôn. Hết "+TOTAL_MIN+" phút, bài tự động nộp.",
     "Câu đã làm thì không quay lại sửa được. Mỗi bạn có thứ tự câu hỏi và đáp án khác nhau.",
     "Không rời khỏi màn hình làm bài (chuyển ứng dụng, mở tab khác, tắt màn hình). Mỗi lần rời đi, em bị cô Phương nhắc 1 lần. Bị nhắc "+CONFIG.MAX_WARNINGS+" lần, bài tự động nộp.",
     "Tải lại trang cũng tính 1 lần nhắc.",
     "Em chỉ được làm 1 lần. Kết quả tự động gửi về cho cô.",
     "Nhập đúng họ tên có dấu và lớp của mình nhé."
   ] : [
-    "Bài có 50 câu, hiện từng câu một. Không giới hạn thời gian, em cứ làm thong thả.",
+    "Bài có 50 câu, hiện từng câu một. Thời gian làm bài: "+TOTAL_MIN+" phút, đồng hồ đếm ngược ở góc trên màn hình. Làm xong sớm thì xem kết quả luôn; hết "+TOTAL_MIN+" phút, bài tự động nộp.",
     "Chọn đáp án rồi bấm \"Check\" để xem đúng hay sai, từ khoá và giải thích. Sau đó bấm \"Next\" để sang câu sau.",
     "Câu đã làm thì không quay lại được, nên đọc kỹ trước khi Check nhé.",
     "Phần đọc hiểu: em đọc bài trước rồi mới làm câu hỏi. Bấm 📖 Passage để xem lại bài bất cứ lúc nào.",
@@ -415,22 +413,21 @@ $("btnStart").addEventListener("click", async ()=>{
 
 /* ---------- luồng câu hỏi ---------- */
 const SEC_NAME = {G:"Part I · Grammar & Vocabulary", A:"Part II · Arrangement", R1:"Part III · Reading 1", R2:"Part III · Reading 2"};
-function qTime(q){ return q.g==="G"?CONFIG.SECONDS.grammar : q.g==="A"?CONFIG.SECONDS.arrange : CONFIG.SECONDS.reading; }
 function curQi(){ return S.phase==="redo" ? S.redoQi : S.order[S.pos]; }
 
 function enterQuestion(){
   const q = QS[curQi()];
   if (q.g[0]==="R" && !S.seen[q.g]){
-    S.screen="read"; S.readGroup=q.g; S.deadline = IS_TEST ? now()+CONFIG.SECONDS.readPassage*1000 : 0;
+    S.screen="read"; S.readGroup=q.g; S.deadline = 0;
     save(); renderRead(); return;
   }
-  S.screen="q"; S.deadline = IS_TEST ? now()+qTime(q)*1000 : 0;
+  S.screen="q"; S.deadline = 0;
   save(); renderQuestion();
 }
 function readDone(){
   if (S.screen!=="read") return;
   S.seen[S.readGroup]=1; S.screen="q";
-  S.deadline = IS_TEST ? now()+qTime(QS[curQi()])*1000 : 0;
+  S.deadline = 0;
   save(); renderQuestion();
 }
 $("btnReadDone").addEventListener("click", readDone);
@@ -439,8 +436,8 @@ function setTop(label){
   $("qNo").textContent = label;
   $("qWho").textContent = S.name+" · "+S.cls;
   $("progBar").style.width = (Object.keys(S.ans).length/S.order.length*100)+"%";
-  $("qTimer").classList.toggle("hide", !IS_TEST);
-  $("timeBarBox").classList.toggle("hide", !IS_TEST);
+  $("qTimer").classList.remove("hide");
+  $("timeBarBox").classList.remove("hide");
 }
 
 function renderRead(){
@@ -560,16 +557,13 @@ $("btnSubmit").addEventListener("click", ()=>{ if (S && S.order.every(qi=>S.ans[
 
 /* ---------- đồng hồ ---------- */
 function tick(){
-  if (!S || S.status!=="running" || !IS_TEST) return;
-  const endAll = S.startedAt + CONFIG.TOTAL_MINUTES*60000;
-  if (now() >= endAll){ finish("timeup"); return; }
-  if (S.phase==="board"){ $("bLeft").textContent = "⏱ Time left: "+fmt((endAll-now())/1000); return; }
-  const total = S.screen==="read" ? CONFIG.SECONDS.readPassage : qTime(QS[curQi()]);
-  const left = (S.deadline - now())/1000;
+  if (!S || S.status!=="running") return;
+  const totalSec = TOTAL_MIN*60, left = (S.startedAt + totalSec*1000 - now())/1000;
+  if (left <= 0){ finish("timeup"); return; }
+  if (S.phase==="board"){ $("bLeft").textContent = "⏱ Time left: "+fmt(left); return; }
   $("qTimer").textContent = fmt(left);
-  $("qTimer").classList.toggle("low", left <= 5);
-  $("timeBar").style.width = Math.max(0, left/total*100)+"%";
-  if (left <= 0){ if (S.screen==="read") readDone(); else advanceTest(); }
+  $("qTimer").classList.toggle("low", left <= 300);
+  $("timeBar").style.width = Math.max(0, left/totalSec*100)+"%";
 }
 setInterval(tick, 250);
 
@@ -696,7 +690,7 @@ function updateSend(){
 function renderResult(){
   show("sResult"); $("fsBar").classList.add("hide"); setWatermark();
   const r = S.result, score = r.correct*10/r.total;
-  const reasons = {completed:"You have finished the test.", warnings:"Submitted automatically because you left the screen "+CONFIG.MAX_WARNINGS+" times.", timeup:"Time is up ("+CONFIG.TOTAL_MINUTES+" minutes). Submitted automatically."};
+  const reasons = {completed:"You have finished the test.", warnings:"Submitted automatically because you left the screen "+CONFIG.MAX_WARNINGS+" times.", timeup:"Time is up ("+TOTAL_MIN+" minutes). Submitted automatically."};
   $("rReason").textContent = reasons[r.reason] || "";
   $("rScore").textContent = (Math.round(score*100)/100).toString()+" / 10";
   const secs = Math.round((r.endedAt - S.startedAt)/1000);
