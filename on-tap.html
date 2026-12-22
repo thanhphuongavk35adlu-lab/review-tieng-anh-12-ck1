@@ -13,7 +13,7 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 input{-webkit-user-select:text;user-select:text}
 img{-webkit-user-drag:none;pointer-events:none}
-.wrap{max-width:680px;margin:0 auto;padding:16px 14px calc(120px + env(safe-area-inset-bottom))}
+.wrap{max-width:680px;margin:0 auto;padding:16px 14px calc(150px + env(safe-area-inset-bottom))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 2px 10px rgba(60,40,10,.05)}
 h1{font-size:1.3rem;margin:0 0 4px;color:var(--navy)}
 h2{font-size:1.08rem;margin:0 0 10px;color:var(--navy)}
@@ -86,6 +86,7 @@ input:focus{border-color:var(--orange);background:#fff}
 .kw.on{background:var(--orange);color:#fff;border-radius:5px;padding:0 4px;font-weight:700}
 .ov{position:fixed;inset:0;z-index:50;background:rgba(15,25,45,.72);display:none;align-items:center;justify-content:center;padding:20px}
 .ov.show{display:flex}
+.rsLink{display:block;margin:6px auto 0;background:none;border:0;padding:4px 8px;color:var(--muted);font-size:.85rem;text-decoration:underline;cursor:pointer;font-family:inherit}
 .ov .card{max-width:400px;width:100%;text-align:center}
 #ovPassage{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;flex-direction:column;padding:0}
 #ovPassage.show{display:flex}
@@ -175,7 +176,7 @@ input:focus{border-color:var(--orange);background:#fff}
     <div class="ptools"><h3>Read the passage carefully.</h3><div class="fs"><button class="fsDown">A−</button><button class="fsUp">A+</button></div></div>
     <div class="passage" id="readBody"></div>
   </div></div>
-  <div class="foot"><button class="btn orange" id="btnReadDone">Start the questions →</button></div>
+  <div class="foot"><button class="btn orange" id="btnReadDone">Start the questions →</button><button class="rsLink" type="button">⚠ Gặp sự cố? Làm lại từ đầu</button></div>
 </section>
 
 <section id="sQuiz" class="hide">
@@ -183,6 +184,7 @@ input:focus{border-color:var(--orange);background:#fff}
   <div class="foot">
     <button class="btn" id="btnMain" disabled>Next question</button>
     <div class="note" id="footNote">You cannot go back to previous questions.</div>
+    <button class="rsLink" type="button">⚠ Gặp sự cố? Làm lại từ đầu</button>
   </div>
 </section>
 
@@ -194,6 +196,7 @@ input:focus{border-color:var(--orange);background:#fff}
     <div class="legend"><span><i style="background:var(--okbg);border:1px solid #9fd6b6"></i>Done</span><span><i style="background:var(--bad)"></i>Missed – tap to answer</span></div>
     <div class="grid" id="bGrid"></div>
     <button class="btn" id="btnSubmit">Submit</button>
+    <button class="rsLink" type="button">⚠ Gặp sự cố? Làm lại từ đầu</button>
   </div>
   <p class="note adminTap">© English Department</p>
 </section>
@@ -234,6 +237,13 @@ input:focus{border-color:var(--orange);background:#fff}
   <div class="bubble" id="warnMsg"></div>
   <div class="wcount" id="warnCount"></div>
   <button class="btn" id="btnWarnOk">Back to the test</button>
+</div></div>
+
+<div class="ov" id="ovReset"><div class="card">
+  <h2>Gặp sự cố?</h2>
+  <p id="rsMsg" style="text-align:left;line-height:1.5"></p>
+  <button class="btn orange" id="btnRsYes">Làm lại từ đầu</button>
+  <button class="btn" id="btnRsNo" style="margin-top:8px;background:#fff;color:var(--ink);border:1px solid var(--line)">Quay lại làm bài</button>
 </div></div>
 
 <div class="ov" id="ovTeacher"><div class="card" style="text-align:left">
@@ -287,6 +297,9 @@ const IS_TEST = MODE === "test";
 const TOTAL_MIN = IS_TEST ? CONFIG.TOTAL_MINUTES.test : CONFIG.TOTAL_MINUTES.practice;
 const LS_KEY = "qz_" + MODE + "_" + CONFIG.TEST_ID;
 const OUTBOX = "qz_outbox_" + CONFIG.TEST_ID;
+const RESET_KEY = "qz_reset_" + MODE + "_" + CONFIG.TEST_ID;   // số lần học sinh tự làm lại (không bị xoá khi làm lại)
+function getResets(){ try{ return parseInt(localStorage.getItem(RESET_KEY),10)||0; }catch(e){ return 0; } }
+function setResets(n){ try{ localStorage.setItem(RESET_KEY, String(n)); }catch(e){} }
 const SECRET = "b7e1c94d20a6f3e8";
 
 function decode(){
@@ -406,7 +419,7 @@ $("btnStart").addEventListener("click", async ()=>{
   }
   const o = buildOrder();
   S = { status:"running", name, cls, order:o.order, opt:o.opt, pos:0, ans:{}, checked:{}, viol:0, seen:{},
-        startedAt:now(), deadline:0, phase:"main", screen:"q", readGroup:null, redoQi:null };
+        startedAt:now(), deadline:0, phase:"main", screen:"q", readGroup:null, redoQi:null, resets:getResets() };
   goFullscreen();
   enterQuestion();
 });
@@ -640,6 +653,33 @@ function setWatermark(){
   wm.innerHTML = h; wm.style.display="block"; wm.dataset.t = txt;
 }
 
+/* ---------- học sinh tự làm lại khi gặp sự cố (bài kiểm tra: 1 lần) ---------- */
+const MAX_RESETS = IS_TEST ? 1 : Infinity;
+function openReset(){
+  if (!S || S.status!=="running") return;
+  const used = getResets();
+  if (used >= MAX_RESETS){
+    $("rsMsg").innerHTML = "Em đã dùng hết <b>1 lần làm lại</b>. Em giơ tay báo cô để được hỗ trợ nhé.";
+    $("btnRsYes").classList.add("hide"); $("btnRsNo").textContent = "Đóng";
+  } else {
+    $("rsMsg").innerHTML = IS_TEST
+      ? "Chỉ dùng khi máy bị lỗi (treo, không bấm được, hiển thị sai).<br>• Em chỉ được làm lại <b>1 lần duy nhất</b>.<br>• Bài đang làm sẽ bị xoá, câu hỏi được xáo mới, đồng hồ chạy lại từ <b>"+TOTAL_MIN+" phút</b>.<br>• Số lần bị nhắc vẫn giữ nguyên, và cô sẽ biết em đã làm lại."
+      : "Bài đang làm sẽ bị xoá, câu hỏi được xáo mới và em làm lại từ đầu (đồng hồ chạy lại từ <b>"+TOTAL_MIN+" phút</b>).";
+    $("btnRsYes").classList.remove("hide"); $("btnRsNo").textContent = "Quay lại làm bài";
+  }
+  $("ovReset").classList.add("show");
+}
+document.querySelectorAll(".rsLink").forEach(b=>b.addEventListener("click", openReset));
+$("btnRsNo").addEventListener("click", ()=>$("ovReset").classList.remove("show"));
+$("btnRsYes").addEventListener("click", ()=>{
+  if (!S || S.status!=="running" || getResets() >= MAX_RESETS) return;
+  const n = getResets()+1; setResets(n);
+  const o = buildOrder();
+  S = { status:"running", name:S.name, cls:S.cls, order:o.order, opt:o.opt, pos:0, ans:{}, checked:{}, viol: IS_TEST ? S.viol : 0, seen:{},
+        startedAt:now(), deadline:0, phase:"main", screen:"q", readGroup:null, redoQi:null, resets:n };
+  save(); closePassage(); $("ovReset").classList.remove("show"); goFullscreen(); enterQuestion();
+});
+
 /* ---------- nộp bài & gửi kết quả ---------- */
 function finish(reason){
   if (!S || S.status!=="running") return;
@@ -653,7 +693,7 @@ function finish(reason){
   save();
   queueSend({ mode:MODE, testId:CONFIG.TEST_ID, uid:S.result.uid, name:S.name, cls:S.cls,
     score: Math.round(correct*10/total*100)/100, correct, total, answered, viol:S.viol, reason,
-    durationSec: Math.round((endedAt - S.startedAt)/1000), code:S.result.code });
+    durationSec: Math.round((endedAt - S.startedAt)/1000), code:S.result.code, resets:S.resets||0 });
   renderResult();
   try{ if(document.exitFullscreen && document.fullscreenElement) document.exitFullscreen(); }catch(e){}
 }
@@ -696,6 +736,7 @@ function renderResult(){
   const secs = Math.round((r.endedAt - S.startedAt)/1000);
   const rows = [["Full name", S.name], ["Class", S.cls], ["Correct answers", r.correct+" / "+r.total]];
   if (r.answered < r.total) rows.push(["Unanswered questions", String(r.total - r.answered)]);
+  if (IS_TEST && S.resets) rows.push(["Restarted (sự cố)", S.resets+" time"]);
   rows.push(["Warnings", IS_TEST ? r.viol+" / "+CONFIG.MAX_WARNINGS : String(r.viol)], ["Time taken", Math.floor(secs/60)+" min "+(secs%60)+" s"], ["Submitted at", new Date(r.endedAt).toLocaleString("en-GB")]);
   $("rRows").innerHTML = rows.map(x=>'<div class="res-row"><span>'+x[0]+'</span><b>'+esc(x[1])+'</b></div>').join("");
   $("rCode").textContent = r.code;
@@ -740,7 +781,7 @@ $("btnVerify").addEventListener("click", ()=>{
   const ok = c === $("vCode").value.trim().toUpperCase();
   $("vMsg").innerHTML = ok ? '<span class="okmsg">✔ Valid code – the result is genuine.</span>' : '<span class="badmsg">✘ Code does not match – the result may have been changed.</span>';
 });
-$("btnReset").addEventListener("click", ()=>{ try{ localStorage.removeItem(LS_KEY); }catch(e){} location.reload(); });
+$("btnReset").addEventListener("click", ()=>{ try{ localStorage.removeItem(LS_KEY); localStorage.removeItem(RESET_KEY); }catch(e){} location.reload(); });
 $("btnTClose").addEventListener("click", ()=>$("ovTeacher").classList.remove("show"));
 
 /* ---------- khởi động ---------- */
