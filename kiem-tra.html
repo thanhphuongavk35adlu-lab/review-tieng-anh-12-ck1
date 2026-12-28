@@ -31,6 +31,7 @@ input:focus{border-color:var(--orange);background:#fff}
 .btn.orange{background:var(--orange)}
 .btn.green{background:var(--ok)}
 .btn.danger{background:var(--bad)}
+.brow{display:flex;gap:10px}.brow .btn{flex:1 1 0;width:auto}.brow .btn.back{flex:0 0 34%}
 .rules{margin:14px 0 0;padding:12px 14px;background:#fff8e8;border:1px solid #f2deb0;border-radius:12px;font-size:.9rem}
 .rules ul{margin:6px 0 0;padding-left:20px}.rules li{margin:4px 0}
 .err{color:var(--bad);font-size:.88rem;min-height:1.2em;margin-top:6px}
@@ -106,7 +107,7 @@ input:focus{border-color:var(--orange);background:#fff}
 /* board */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:8px;margin:14px 0}
 .cell{height:48px;border-radius:12px;border:0;font-weight:800;font-size:1rem;font-family:inherit;cursor:pointer}
-.cell.ok{background:var(--okbg);color:var(--ok);cursor:default}
+.cell.ok{background:var(--okbg);color:var(--ok);cursor:pointer}
 .cell.miss{background:var(--bad);color:#fff;animation:pulse 1.4s infinite}
 .legend{display:flex;gap:14px;font-size:.85rem;color:var(--muted)}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
@@ -176,13 +177,13 @@ input:focus{border-color:var(--orange);background:#fff}
     <div class="ptools"><h3>Read the passage carefully.</h3><div class="fs"><button class="fsDown">A−</button><button class="fsUp">A+</button></div></div>
     <div class="passage" id="readBody"></div>
   </div></div>
-  <div class="foot"><button class="btn orange" id="btnReadDone">Start the questions →</button><button class="rsLink" type="button">⚠ Gặp sự cố? Làm lại từ đầu</button></div>
+  <div class="foot"><div class="brow"><button class="btn ghost back" id="btnReadBack" type="button">← Back</button><button class="btn orange" id="btnReadDone">Start the questions →</button></div><button class="rsLink" type="button">⚠ Gặp sự cố? Làm lại từ đầu</button></div>
 </section>
 
 <section id="sQuiz" class="hide">
   <div class="wrap"><div class="card" id="qCard"></div></div>
   <div class="foot">
-    <button class="btn" id="btnMain" disabled>Next question</button>
+    <div class="brow"><button class="btn ghost back hide" id="btnBack" type="button">← Back</button><button class="btn" id="btnMain" disabled>Next question</button></div>
     <div class="note" id="footNote">You cannot go back to previous questions.</div>
     <button class="rsLink" type="button">⚠ Gặp sự cố? Làm lại từ đầu</button>
   </div>
@@ -193,7 +194,7 @@ input:focus{border-color:var(--orange);background:#fff}
     <h2>Check your answers before submitting</h2>
     <div><span class="left" id="bLeft"></span></div>
     <p class="bmsg" id="bMsg"></p>
-    <div class="legend"><span><i style="background:var(--okbg);border:1px solid #9fd6b6"></i>Done</span><span><i style="background:var(--bad)"></i>Missed – tap to answer</span></div>
+    <div class="legend"><span><i style="background:var(--okbg);border:1px solid #9fd6b6"></i>Done – tap to review</span><span><i style="background:var(--bad)"></i>Missed – tap to answer</span></div>
     <div class="grid" id="bGrid"></div>
     <button class="btn" id="btnSubmit">Submit</button>
     <button class="rsLink" type="button">⚠ Gặp sự cố? Làm lại từ đầu</button>
@@ -279,8 +280,8 @@ const CONFIG = {
   SHEET_URL: "https://script.google.com/macros/s/AKfycbyd3Q2JbIBp55X0sauUvnFC60eXr_mRFE-UuZR_ScdlpC0-GRM55ZZ820BZ3MHKpmg4LQ/exec",                      // dán đường link Google Apps Script (…/exec) vào giữa hai dấu ""
   TEST_ID: "GS12-CK1-2026",           // đổi mã này nếu muốn mọi em được làm lại từ đầu
   TITLE: "English 12 – End-of-Term 1 Test",
-  SUBTITLE: "Global Success 12 · 50 questions · 45 minutes · 0.2 points each",
-  TOTAL_MINUTES: { test: 45, practice: 60 },   // tổng thời gian làm bài (phút): kiểm tra 45, ôn tập 60. Hết giờ tự nộp; làm xong sớm vẫn nộp được
+  SUBTITLE: "Global Success 12 · 50 questions · 20 minutes · 0.2 points each",
+  TOTAL_MINUTES: { test: 20, practice: 60 },   // tổng thời gian làm bài (phút): kiểm tra 20, ôn tập 60. Hết giờ tự nộp; làm xong sớm vẫn nộp được
   MAX_WARNINGS: 3,                    // (bài kiểm tra) bị nhắc bao nhiêu lần thì tự nộp
   TEACHER_PIN: "2026"                 // chạm 5 lần vào dòng "© English Department" để mở công cụ giáo viên
 };
@@ -380,11 +381,11 @@ function initStart(prefill){
   const rules = IS_TEST ? [
     "Bài có 50 câu, hiện từng câu một. Thời gian làm bài: "+TOTAL_MIN+" phút, đồng hồ đếm ngược ở góc trên màn hình.",
     "Phần đọc hiểu: em đọc bài trước, rồi bấm \"Start the questions\" để làm câu hỏi. Khi làm câu hỏi, bấm 📖 Passage để xem lại bài.",
-    "Làm xong cả 50 câu trước giờ thì em bấm \"Submit\" để nộp bài luôn. Hết "+TOTAL_MIN+" phút, bài tự động nộp.",
-    "Câu đã làm thì không quay lại sửa được. Mỗi bạn có thứ tự câu hỏi và đáp án khác nhau.",
+    "Em phải làm đủ cả 50 câu (100%) thì nút \"Submit\" mới mở để nộp bài. Hết "+TOTAL_MIN+" phút, bài tự động nộp.",
+    "Bấm \"← Back\" để quay lại câu trước và sửa đáp án. Làm hết câu 50, em bấm vào ô số bất kỳ để xem lại câu đó trước khi nộp. Mỗi bạn có thứ tự câu hỏi và đáp án khác nhau.",
     "Không rời khỏi màn hình làm bài (chuyển ứng dụng, mở tab khác, tắt màn hình). Mỗi lần rời đi, em bị cô Phương nhắc 1 lần. Bị nhắc "+CONFIG.MAX_WARNINGS+" lần, bài tự động nộp.",
     "Tải lại trang cũng tính 1 lần nhắc.",
-    "Em chỉ được làm 1 lần. Kết quả tự động gửi về cho cô.",
+    "Em được làm lại nhiều lần, mỗi lần câu hỏi và đáp án được xáo mới. Kết quả mỗi lần làm đều tự động gửi về cho cô.",
     "Nhập đúng họ tên có dấu và lớp của mình nhé."
   ] : [
     "Bài có 50 câu, hiện từng câu một. Thời gian làm bài: "+TOTAL_MIN+" phút, đồng hồ đếm ngược ở góc trên màn hình. Làm xong sớm thì xem kết quả luôn; hết "+TOTAL_MIN+" phút, bài tự động nộp.",
@@ -406,17 +407,6 @@ $("btnStart").addEventListener("click", async ()=>{
   $("startErr").textContent = "";
   if (name.split(" ").length < 2 || name.length < 5){ $("startErr").textContent = "Please enter your full name."; return; }
   if (cls.length < 2){ $("startErr").textContent = "Please enter your class."; return; }
-  if (IS_TEST && CONFIG.SHEET_URL){
-    const b = $("btnStart"); b.disabled = true; b.textContent = "Checking…";
-    try{
-      const u = CONFIG.SHEET_URL + "?action=check&mode=test&testId="+encodeURIComponent(CONFIG.TEST_ID)+"&name="+encodeURIComponent(name)+"&cls="+encodeURIComponent(cls);
-      const ctl = new AbortController(); const tm = setTimeout(()=>ctl.abort(), 8000);
-      const r = await fetch(u, {signal: ctl.signal}); clearTimeout(tm);
-      const j = await r.json();
-      if (j && j.attempts > 0){ $("startErr").textContent = "You have already submitted this test. If this is a mistake, please tell your teacher."; b.disabled=false; b.textContent="Start"; return; }
-    }catch(e){}
-    b.disabled = false; b.textContent = "Start";
-  }
   const o = buildOrder();
   S = { status:"running", name, cls, order:o.order, opt:o.opt, pos:0, ans:{}, checked:{}, viol:0, seen:{},
         startedAt:now(), deadline:0, phase:"main", screen:"q", readGroup:null, redoQi:null, resets:getResets() };
@@ -445,6 +435,16 @@ function readDone(){
 }
 $("btnReadDone").addEventListener("click", readDone);
 
+function goBack(){
+  if (!S || S.status!=="running" || !IS_TEST) return;
+  closePassage();
+  if (S.phase==="redo"){ S.phase="board"; S.redoQi=null; save(); renderBoard(); return; }
+  if (S.phase!=="main" || S.pos<=0) return;
+  S.pos--; S.screen="q"; save(); renderQuestion();
+}
+$("btnBack").addEventListener("click", goBack);
+$("btnReadBack").addEventListener("click", goBack);
+
 function setTop(label){
   $("qNo").textContent = label;
   $("qWho").textContent = S.name+" · "+S.cls;
@@ -456,6 +456,7 @@ function setTop(label){
 function renderRead(){
   show("sRead"); setWatermark(); fsChange();
   setTop("Reading");
+  $("btnReadBack").classList.toggle("hide", !IS_TEST || S.pos===0);
   $("readBody").innerHTML = passageHTML(S.readGroup);
   tick();
 }
@@ -483,7 +484,7 @@ function renderQuestion(){
   setTop("Question "+n+" / "+total);
   const checked = !IS_TEST && S.checked[qi];
   let h = '<span class="sec">'+SEC_NAME[q.g]+'</span>';
-  if (S.phase==="redo") h += '<span class="redo">Missed question – answer it now</span>';
+  if (S.phase==="redo") h += '<span class="redo">'+(S.ans[qi]===undefined ? 'Missed question – answer it now' : 'Review – you can change your answer')+'</span>';
   if (q.g[0]==="R") h += '<button class="pbtn" id="btnPassage">📖 Passage'+(q.h?' <span>· paragraph '+q.h[0]+'</span>':'')+'</button>';
   h += stemHTML(q) + '<div class="opts">';
   S.opt[qi].forEach((oi,pos)=>{ h += '<button class="opt" data-o="'+oi+'"><span class="l">'+"ABCD"[pos]+'</span><span class="tx">'+q.o[oi]+'</span></button>'; });
@@ -503,11 +504,12 @@ function renderQuestion(){
     });
   });
   const btn = $("btnMain");
+  $("btnBack").classList.toggle("hide", !IS_TEST || (S.phase==="main" && S.pos===0));
   if (IS_TEST){
     btn.disabled = (cur===undefined);
     btn.textContent = S.phase==="redo" ? "Save answer" : (S.pos===total-1 ? "Finish" : "Next question");
     btn.className = "btn";
-    $("footNote").textContent = "You cannot go back to previous questions.";
+    $("footNote").textContent = "You can go back and change your answers before submitting.";
   } else if (!checked){
     btn.disabled = (cur===undefined); btn.textContent = "Check"; btn.className = "btn orange";
     $("footNote").textContent = "Choose an answer, then tap Check.";
@@ -554,14 +556,14 @@ function renderBoard(){
   show("sBoard"); setWatermark(); fsChange();
   const miss = S.order.filter(qi=>S.ans[qi]===undefined);
   $("bGrid").innerHTML = S.order.map((qi,i)=>'<button class="cell '+(S.ans[qi]===undefined?'miss':'ok')+'" data-q="'+qi+'">'+(i+1)+'</button>').join("");
-  document.querySelectorAll(".cell.miss").forEach(c=>c.addEventListener("click", ()=>{
+  document.querySelectorAll("#bGrid .cell").forEach(c=>c.addEventListener("click", ()=>{
     S.phase="redo"; S.redoQi=+c.dataset.q; enterQuestion();
   }));
   if (miss.length){
     $("bMsg").innerHTML = '<span class="badmsg">You have '+miss.length+' unanswered question'+(miss.length>1?'s':'')+': '+miss.map(qi=>S.order.indexOf(qi)+1).join(", ")+'.</span> Tap a red box to answer it.';
     $("btnSubmit").disabled = true; $("btnSubmit").textContent = miss.length+" question"+(miss.length>1?"s":"")+" left";
   } else {
-    $("bMsg").innerHTML = '<span class="okmsg">✓ All '+S.order.length+' questions answered.</span> Tap "Submit" to finish.';
+    $("bMsg").innerHTML = '<span class="okmsg">✓ All '+S.order.length+' questions answered.</span> Tap any number to review it, or tap "Submit" to finish.';
     $("btnSubmit").disabled = false; $("btnSubmit").textContent = "Submit";
   }
   tick();
@@ -653,8 +655,8 @@ function setWatermark(){
   wm.innerHTML = h; wm.style.display="block"; wm.dataset.t = txt;
 }
 
-/* ---------- học sinh tự làm lại khi gặp sự cố (bài kiểm tra: 1 lần) ---------- */
-const MAX_RESETS = IS_TEST ? 1 : Infinity;
+/* ---------- học sinh tự làm lại khi gặp sự cố (không giới hạn số lần) ---------- */
+const MAX_RESETS = Infinity;
 function openReset(){
   if (!S || S.status!=="running") return;
   const used = getResets();
@@ -663,7 +665,7 @@ function openReset(){
     $("btnRsYes").classList.add("hide"); $("btnRsNo").textContent = "Đóng";
   } else {
     $("rsMsg").innerHTML = IS_TEST
-      ? "Chỉ dùng khi máy bị lỗi (treo, không bấm được, hiển thị sai).<br>• Em chỉ được làm lại <b>1 lần duy nhất</b>.<br>• Bài đang làm sẽ bị xoá, câu hỏi được xáo mới, đồng hồ chạy lại từ <b>"+TOTAL_MIN+" phút</b>.<br>• Số lần bị nhắc vẫn giữ nguyên, và cô sẽ biết em đã làm lại."
+      ? "Chỉ dùng khi máy bị lỗi (treo, không bấm được, hiển thị sai).<br>• Bài đang làm sẽ bị xoá, câu hỏi được xáo mới, đồng hồ chạy lại từ <b>"+TOTAL_MIN+" phút</b>.<br>• Số lần bị nhắc vẫn giữ nguyên, và cô sẽ biết em đã làm lại."
       : "Bài đang làm sẽ bị xoá, câu hỏi được xáo mới và em làm lại từ đầu (đồng hồ chạy lại từ <b>"+TOTAL_MIN+" phút</b>).";
     $("btnRsYes").classList.remove("hide"); $("btnRsNo").textContent = "Quay lại làm bài";
   }
@@ -740,7 +742,7 @@ function renderResult(){
   rows.push(["Warnings", IS_TEST ? r.viol+" / "+CONFIG.MAX_WARNINGS : String(r.viol)], ["Time taken", Math.floor(secs/60)+" min "+(secs%60)+" s"], ["Submitted at", new Date(r.endedAt).toLocaleString("en-GB")]);
   $("rRows").innerHTML = rows.map(x=>'<div class="res-row"><span>'+x[0]+'</span><b>'+esc(x[1])+'</b></div>').join("");
   $("rCode").textContent = r.code;
-  $("practiceBtns").classList.toggle("hide", IS_TEST);
+  $("practiceBtns").classList.remove("hide"); $("btnReview").classList.toggle("hide", IS_TEST);   // bài kiểm tra: được làm lại, không hiện đáp án
   $("reviewBox").classList.add("hide"); $("btnReview").textContent = "Review answers";
   sendTried = false; updateSend();
 }
@@ -762,7 +764,7 @@ $("btnReview").addEventListener("click", ()=>{
   box.innerHTML = h + '</div>'; box.classList.remove("hide"); $("btnReview").textContent = "Hide review";
 });
 $("btnAgain").addEventListener("click", ()=>{
-  const pre = {name:S.name, cls:S.cls}; S = null; try{ localStorage.removeItem(LS_KEY); }catch(e){}
+  const pre = {name:S.name, cls:S.cls}; S = null; try{ localStorage.removeItem(LS_KEY); localStorage.removeItem(RESET_KEY); }catch(e){}
   $("wm").style.display="none"; $("wm").dataset.t=""; initStart(pre);
 });
 
